@@ -1,0 +1,13 @@
+{
+  "name": "sa-barcode-scanner-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight Vercel Serverless proxy for the AZ Labs Grocery Data API (/barcode/{ean} and /compare). Keeps GROCERY_API_KEY off mobile clients.",
+  "dependencies": {
+    "@vercel/node": "^34.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "sa-barcode-scanner-starter",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "description": "Cloneable Expo (React Native + TypeScript) South African grocery barcode scanner + Vercel API proxy powered by the AZ Labs Grocery Data API (/barcode/{ean} & /compare).",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p proxy/tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^3.1.1",
+    "expo": "~58.1.0",
+    "expo-camera": "~58.0.14",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.1",
+    "react-native": "0.88.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.1",
+    "@vercel/node": "^34.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

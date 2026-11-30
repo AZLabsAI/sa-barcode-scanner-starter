@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "SA Barcode Scanner",
+    "slug": "sa-barcode-scanner-starter",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Scan South African grocery product barcodes (EAN-13, EAN-8, UPC-A) to compare live retailer prices."
+      }
+    },
+    "android": {
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow SA Barcode Scanner to access your camera to scan grocery barcodes."
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type" },
+        {
+          "key": "Access-Control-Expose-Headers",
+          "value": "X-AZL-RateLimit-Limit, X-AZL-RateLimit-Remaining, X-AZL-Monthly-Remaining, X-AZL-Credits-Refunded, Retry-After"
+        }
+      ]
+    }
+  ]
+}

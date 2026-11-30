@@ -1,0 +1,12 @@
+node_modules
+.expo
+dist
+web-build
+.vercel
+.env
+.env*.local
+*.tsbuildinfo
+.DS_Store
+coverage
+proxy/node_modules
+proxy/.vercel
