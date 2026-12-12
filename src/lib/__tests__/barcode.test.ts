@@ -10,7 +10,7 @@ import {
   hasValidCheckDigit,
   validateBarcode,
 } from "../barcode";
-import { buildDemoBarcodeResponse } from "../demo";
+import { buildDemoNameFallbackResponse, buildDemoBarcodeResponse } from "../demo";
 
 describe("GS1 Barcode Validation (EAN-8, UPC-A, EAN-13, GTIN-14)", () => {
   it("accepts valid South African EAN-13 and EAN-8 barcodes", () => {
@@ -102,8 +102,15 @@ describe("Barcode Response & Retailer Lookup Formatting", () => {
     expect(data.notices?.[0]?.code).toBe("barcode_not_found");
   });
 
+  it("never substitutes a different product or assumes membership", () => {
+    expect(buildDemoNameFallbackResponse("unknown product", "gauteng").data.matches).toEqual([]);
+    const demo = buildDemoBarcodeResponse("5449000009067", "EAN-13", "western-cape");
+    expect(demo.data.matches[0].saving).toBe(0);
+    expect(demo.data.matches[0].offers[0].sourceKind).toBe("sample");
+  });
+
   it("computes effective prices and extracts AZ Labs quota headers", () => {
-    expect(effectivePrice({ price: 28.99, memberPrice: 25.99 })).toBe(25.99);
+    expect(effectivePrice({ price: 28.99, memberPrice: 25.99 })).toBe(28.99);
     expect(formatZar(25.99)).toBe("R25.99");
 
     const quota = extractQuotaHeaders(

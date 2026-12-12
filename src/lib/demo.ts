@@ -1,3 +1,4 @@
+import { shelfComparison } from "./types";
 import type { AreaSlug, BarcodeResponse, CompareResponse, QuotaHeaders } from "./types";
 
 const DEMO_TIME = "2026-11-30T10:30:00.000Z";
@@ -522,7 +523,11 @@ export function buildDemoBarcodeResponse(
 ): { data: BarcodeResponse; quota: QuotaHeaders } {
   const factory = DEMO_BARCODES[canonicalCode];
   if (factory) {
-    return { data: factory(area), quota: DEMO_QUOTA };
+    const data = factory(area);
+    data.matches = data.matches.map((match) => shelfComparison({
+      ...match, offers: match.offers.map((o) => ({ ...o, sourceKind: "sample" })),
+    }, data));
+    return { data, quota: DEMO_QUOTA };
   }
 
   return {
@@ -539,18 +544,18 @@ export function buildDemoBarcodeResponse(
       lookup: {
         seed: null,
         retailers: {
-          woolworths: { status: "not_found", note: "Not found by barcode search." },
+          woolworths: { status: "not_searched", note: "Outside the offline catalogue." },
           pnp: { status: "not_searched", note: "No seed product name available." },
           checkers: { status: "not_searched", note: "No seed product name available." },
           shoprite: { status: "not_searched", note: "No seed product name available." },
-          makro: { status: "unverifiable", note: "Makro publishes no barcodes." },
+          makro: { status: "not_searched", note: "Outside the offline catalogue." },
         },
       },
       notices: [
         {
           code: "barcode_not_found",
           message:
-            "This valid barcode is not in the offline demo set (or not listed by Woolworths). Tap 'Search by Product Name' below to compare via /compare.",
+            "This valid barcode is not in the offline demo set. Tap 'Search by Product Name' below to compare via /compare.",
         },
       ],
     },
@@ -562,19 +567,17 @@ export function buildDemoNameFallbackResponse(
   query: string,
   area: AreaSlug,
 ): { data: CompareResponse; quota: QuotaHeaders } {
-  const coca = DEMO_BARCODES["5449000009067"](area);
+  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = Object.values(DEMO_BARCODES).flatMap((factory) => {
+    const { barcode, format } = factory(area);
+    return buildDemoBarcodeResponse(barcode, format, area).data.matches;
+  }).filter((match) => tokens.length && tokens.every((token) => match.name.toLowerCase().includes(token)));
   return {
     data: {
       query,
       area,
       fetchedAt: DEMO_TIME,
-      matches: [
-        {
-          ...coca.matches[0],
-          name: `${query} (Demo Fallback Match)`,
-          matchedBy: "name",
-        },
-      ],
+      matches: matches.map((match) => ({ ...match, matchedBy: "name" })),
       unmatched: {},
       errors: {},
       notices: [

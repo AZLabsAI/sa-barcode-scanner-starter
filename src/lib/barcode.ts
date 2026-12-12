@@ -190,12 +190,7 @@ export function formatRetailerLookupMatrix(response: BarcodeResponse): RetailerS
 
 export function effectivePrice(offer: Pick<GroceryProduct, "price" | "memberPrice">): number | null {
   const shelf = typeof offer.price === "number" && Number.isFinite(offer.price) && offer.price > 0 ? offer.price : null;
-  const member =
-    typeof offer.memberPrice === "number" && Number.isFinite(offer.memberPrice) && offer.memberPrice > 0
-      ? offer.memberPrice
-      : null;
-  if (shelf !== null && member !== null) return Math.min(shelf, member);
-  return member ?? shelf;
+  return shelf;
 }
 
 export function formatZar(amount: number | null | undefined): string {

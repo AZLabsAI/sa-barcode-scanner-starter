@@ -2,9 +2,9 @@
 
 A cloneable **Expo (React Native + TypeScript)** barcode scanner paired with a lightweight **Vercel Serverless API proxy** (`proxy/`) wired to the **[AZ Labs Grocery Data API](https://azlabs.ai/products/grocery-api)** — showcasing the **`GET /api/v1/grocery/barcode/{ean}`** endpoint and **`GET /api/v1/grocery/compare`** name-search fallback.
 
-[![Deploy API Proxy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAZLabsAI%2Fsa-barcode-scanner-starter&root-directory=proxy&env=GROCERY_API_KEY&envDescription=Free+API+key+from+AZ+Labs+Dashboard+%28https%3A%2F%2Fazlabs.ai%2Fdashboard%29&envLink=https%3A%2F%2Fazlabs.ai%2Fdashboard&project-name=sa-barcode-scanner-proxy&repository-name=sa-barcode-scanner-starter)
+[![Deploy API Proxy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAZLabsAI%2Fsa-barcode-scanner-starter&root-directory=proxy&env=GROCERY_API_KEY%2CGROCERY_STARTER_PASSWORD&envDescription=Free+API+key+from+AZ+Labs+Dashboard+%28https%3A%2F%2Fazlabs.ai%2Fdashboard%29&envLink=https%3A%2F%2Fazlabs.ai%2Fdashboard&project-name=sa-barcode-scanner-proxy&repository-name=sa-barcode-scanner-starter)
 
-> **Security-first mobile architecture:** Deploy `proxy/` to Vercel in 1 click so `GROCERY_API_KEY` stays strictly server-side in production. For quick local testing, the app also supports `EXPO_PUBLIC_GROCERY_API_KEY` or zero-config **Demo Mode**.
+> **Security-first mobile architecture:** Deploy `proxy/` to Vercel in 1 click so `GROCERY_API_KEY` stays strictly server-side in production. Leave the proxy URL empty for offline Demo Mode.
 
 ---
 
@@ -61,7 +61,7 @@ eas build:configure
 eas build --platform all
 ```
 
-> Make sure `EXPO_PUBLIC_API_BASE_URL` points to your deployed Vercel proxy and `EXPO_PUBLIC_GROCERY_API_KEY` is **unset** in EAS production builds.
+> Make sure `EXPO_PUBLIC_API_BASE_URL` points to your deployed Vercel proxy in EAS production builds.
 
 ---
 
@@ -73,7 +73,7 @@ eas build --platform all
 ├── app.json                      # Expo config + expo-camera iOS/Android permissions
 ├── index.ts                      # Expo entry point
 ├── src/lib/
-│   ├── api.ts                    # Proxy / direct-dev / Demo Mode API client
+│   ├── api.ts                    # Proxy / Demo Mode API client
 │   ├── barcode.ts                # GS1 check-digit validation & lookup.retailers formatter
 │   ├── demo.ts                   # Offline SA barcode demo snapshots
 │   ├── history.ts                # AsyncStorage local scan history
@@ -91,3 +91,11 @@ eas build --platform all
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+## Live access
+
+Use a server-only `GROCERY_API_KEY` and a different, random `GROCERY_STARTER_PASSWORD` of at least 16 characters. Enter only the starter password in the app over HTTPS. It stays in memory and travels in the `X-Starter-Password` header. Never place the API key in a public environment variable or share it with clients.
+
+Each running proxy instance allows 10 live requests per minute and 40 units per UTC day. Authentication attempts are capped separately. Upstream calls time out after 8 seconds and redirects are blocked. These in-memory counters reset on restart and do not coordinate serverless workers. Before opening access to other users, add individual authentication and a shared atomic quota at the gateway. Use a dedicated, low-quota API key.
+
+Configure both secrets in the proxy environment only. Each barcode or name lookup costs one local unit. This proxy targets native mobile clients. It does not enable cross-origin browser requests.
