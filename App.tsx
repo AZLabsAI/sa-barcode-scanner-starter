@@ -36,6 +36,7 @@ import {
   saveScanHistoryEntry,
 } from "./src/lib/history";
 import {
+  priceEvidence,
   AREAS,
   DEFAULT_AREA,
   SAMPLE_SA_BARCODES,
@@ -52,6 +53,7 @@ export default function App() {
   const [torchOn, setTorchOn] = useState(false);
   const scanLockRef = useRef(false);
 
+  const [password, setPassword] = useState("");
   const [area, setArea] = useState<AreaSlug>(DEFAULT_AREA);
   const [manualInput, setManualInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -76,6 +78,8 @@ export default function App() {
   const performLookup = useCallback(
     async (rawCode: string, targetArea: AreaSlug = area) => {
       const cleaned = cleanBarcodeInput(rawCode);
+      setResult(null);
+      setQuota(null);
       setManualInput(cleaned);
       setError(null);
       setFallbackResult(null);
@@ -89,7 +93,7 @@ export default function App() {
 
       setLoading(true);
       try {
-        const res = await lookupBarcodePrice(check.code, targetArea);
+        const res = await lookupBarcodePrice(check.code, targetArea, password);
         setMode(res.mode);
         setResult(res.data);
         setQuota(res.quota);
@@ -100,7 +104,8 @@ export default function App() {
             (effectivePrice(a) ?? Number.POSITIVE_INFINITY) -
             (effectivePrice(b) ?? Number.POSITIVE_INFINITY),
         );
-        const bestOffer = sortedOffers[0] ?? null;
+        const bestOffer = sortedOffers.find((offer) => primaryMatch?.cheapestStores.includes(offer.store) &&
+          offer.stockState === "in_stock" && effectivePrice(offer) !== null);
 
         const updatedHistory = await saveScanHistoryEntry({
           barcode: res.data.barcode,
@@ -109,6 +114,8 @@ export default function App() {
           found: res.data.found,
           cheapestPriceFormatted: bestOffer ? formatZar(effectivePrice(bestOffer)) : null,
           cheapestStore: bestOffer?.storeName ?? null,
+          source: [res.mode, res.data.area, res.data.fetchedAt, bestOffer && priceEvidence(bestOffer, res.data.locations?.[bestOffer.store]),
+            Object.keys(res.data.errors).length ? "partial" : ""].filter(Boolean).join(" · "),
           scannedAt: new Date().toISOString(),
         });
         setHistory(updatedHistory);
@@ -118,7 +125,7 @@ export default function App() {
         setLoading(false);
       }
     },
-    [area],
+    [area, password],
   );
 
   const handleCameraScanned = useCallback(
@@ -155,10 +162,11 @@ export default function App() {
 
   const handleFallbackNameSearch = useCallback(async () => {
     if (!fallbackQuery.trim()) return;
+    setFallbackResult(null);
     setFallbackLoading(true);
     setError(null);
     try {
-      const res = await searchByNameFallback(fallbackQuery, area);
+      const res = await searchByNameFallback(fallbackQuery, area, password);
       setFallbackResult(res.data);
       setQuota(res.quota);
     } catch (err) {
@@ -166,7 +174,7 @@ export default function App() {
     } finally {
       setFallbackLoading(false);
     }
-  }, [fallbackQuery, area]);
+  }, [fallbackQuery, area, password]);
 
   const lookupMatrix = useMemo(
     () => (result ? formatRetailerLookupMatrix(result) : []),
@@ -196,8 +204,7 @@ export default function App() {
           <View style={styles.demoBanner}>
             <Text style={styles.demoTitle}>Demo Mode Active</Text>
             <Text style={styles.demoBody}>
-              Set EXPO_PUBLIC_API_BASE_URL (deployed Vercel proxy) or EXPO_PUBLIC_GROCERY_API_KEY
-              (local dev) to scan live SA retailer prices.
+              These scans use saved examples. Configure EXPO_PUBLIC_API_BASE_URL for API lookups.
             </Text>
           </View>
         )}
@@ -207,7 +214,7 @@ export default function App() {
           <Text style={styles.eyebrow}>AZ LABS GROCERY BARCODE API</Text>
           <Text style={styles.title}>SA Barcode Scanner</Text>
           <Text style={styles.subtitle}>
-            Scan EAN-13, EAN-8, or UPC-A codes to verify live prices across Pick n Pay, Checkers,
+            Scan EAN-13, EAN-8, or UPC-A codes to compare listings across Pick n Pay, Checkers,
             Woolworths, Shoprite &amp; Makro.
           </Text>
           {quota && (
@@ -224,12 +231,15 @@ export default function App() {
           )}
         </View>
 
+        {mode === "proxy" && <TextInput style={styles.input} secureTextEntry autoCapitalize="none"
+          placeholder="Starter password" value={password} onChangeText={setPassword} />}
         {/* Province Picker */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.areaRow}>
           {AREAS.map((entry) => {
             const active = area === entry.slug;
             return (
               <Pressable
+                disabled={loading || fallbackLoading}
                 key={entry.slug}
                 onPress={() => {
                   setArea(entry.slug);
@@ -354,6 +364,8 @@ export default function App() {
                 )}
               </View>
 
+              <Text style={styles.offerMeta}>{mode === "demo" ? "Sample" : "API response"} · {result.area ?? "Area unknown"} · {result.fetchedAt ?? "Time unknown"}</Text>
+              {Object.keys(result.errors).length > 0 && <Text style={styles.promoText}>Partial results. Unavailable retailers {Object.keys(result.errors).join(", ")}</Text>}
               {/* Verified Offers */}
               {result.found && sortedOffers.length > 0 ? (
                 <View style={styles.offersList}>
@@ -382,6 +394,7 @@ export default function App() {
                                 : "Stock unconfirmed"}
                             {offer.unitPrice?.label ? ` · ${offer.unitPrice.label}` : ""}
                           </Text>
+                          <Text style={styles.offerMeta}>{priceEvidence(offer, result.locations?.[offer.store])}</Text>
                           {offer.promotions[0] && (
                             <Text style={styles.promoText}>{offer.promotions[0]}</Text>
                           )}
@@ -390,9 +403,9 @@ export default function App() {
                         <View style={styles.offerRight}>
                           <Text style={styles.offerPrice}>{formatZar(effective)}</Text>
                           {hasMember && (
-                            <Text style={styles.shelfStrike}>Shelf {offer.priceFormatted}</Text>
+                            <Text style={styles.promoText}>Member {formatZar(offer.memberPrice)}</Text>
                           )}
-                          {offer.url && (
+                          {offer.url?.startsWith("https://") && (
                             <Pressable onPress={() => void Linking.openURL(offer.url!)}>
                               <Text style={styles.buyLink}>Open store →</Text>
                             </Pressable>
@@ -446,6 +459,11 @@ export default function App() {
                     </Pressable>
                   </View>
 
+                  {fallbackResult && <Text style={styles.offerMeta}>
+                    Name search only · {fallbackResult.area} · {fallbackResult.fetchedAt}
+                    {Object.keys(fallbackResult.errors).length > 0 ? " · Partial, unavailable " + Object.keys(fallbackResult.errors).join(", ") : ""}
+                    {!fallbackResult.matches.length ? " · No verified matches" : ""}
+                  </Text>}
                   {fallbackResult?.matches[0] && (
                     <View style={styles.fallbackResults}>
                       <Text style={styles.fallbackMatchTitle}>
@@ -453,7 +471,7 @@ export default function App() {
                       </Text>
                       {fallbackResult.matches[0].offers.map((offer) => (
                         <View key={`${offer.store}-${offer.productId}`} style={styles.fallbackRow}>
-                          <Text style={styles.offerStore}>{offer.storeName}</Text>
+                          <Text style={styles.offerStore}>{offer.storeName} · {offer.stockState ?? "unknown"} · {priceEvidence(offer, fallbackResult.locations?.[offer.store])}</Text>
                           <Text style={styles.offerPrice}>
                             {formatZar(effectivePrice(offer))}
                           </Text>
@@ -565,12 +583,12 @@ export default function App() {
                     {item.name}
                   </Text>
                   <Text style={styles.historyMeta}>
-                    {item.barcode} · {item.format}
-                    {item.cheapestStore ? ` · Best at ${item.cheapestStore}` : ""}
+                    {item.barcode} · {item.format} · {item.source ?? "Source unknown"} · Scanned {item.scannedAt}
+                    {item.source && item.cheapestStore ? ` · Best at ${item.cheapestStore}` : ""}
                   </Text>
                 </View>
                 <Text style={styles.historyPrice}>
-                  {item.cheapestPriceFormatted ?? (item.found ? "Matched" : "Not found")}
+                  {item.source ? item.cheapestPriceFormatted ?? (item.found ? "Matched" : "No match") : "Recheck"}
                 </Text>
               </Pressable>
             ))

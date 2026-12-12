@@ -42,7 +42,37 @@ export interface UnitPrice {
   label: string;
 }
 
-export interface GroceryProduct {
+export interface PriceEvidence {
+  sourceKind?: "catalogue" | "promotion" | "observation" | "sample" | "unknown";
+  observedAt?: string | null;
+  fetchedAt?: string;
+  cacheStatus?: "miss" | "cached" | "stale" | "unknown";
+  cacheAgeSeconds?: number | null;
+  priceLocation?: string;
+  locationStatus?: "exact" | "reference" | "unsupported";
+  offerTerms?: {
+    requiresMembership?: boolean;
+    minimumQuantity?: number;
+    bundlePrice?: number;
+    conditions?: string[];
+    validFrom?: string;
+    validTo?: string;
+  };
+}
+
+export function priceEvidence(o: PriceEvidence, location?: RetailerLocation) {
+  const terms = o.offerTerms;
+  return [o.sourceKind ?? "Source unknown", o.observedAt && "Observed " + o.observedAt,
+    o.fetchedAt && "Fetched " + o.fetchedAt, o.cacheStatus && "Cache " + o.cacheStatus,
+    o.cacheAgeSeconds != null && o.cacheAgeSeconds + "s",
+    o.priceLocation ?? location?.label, o.locationStatus ?? (location ? location.exact ? "exact" : "reference" : "location unknown"),
+    terms?.requiresMembership && "Membership required", terms?.minimumQuantity && "Minimum " + terms.minimumQuantity,
+    terms?.bundlePrice != null && "Bundle R" + terms.bundlePrice,
+    terms?.validFrom && "From " + terms.validFrom, terms?.validTo && "Until " + terms.validTo,
+    ...(terms?.conditions ?? [])].filter(Boolean).join(" · ");
+}
+
+export interface GroceryProduct extends PriceEvidence {
   store: string;
   storeName: string;
   productId: string;
@@ -57,7 +87,6 @@ export interface GroceryProduct {
   imageUrl?: string | null;
   url?: string | null;
   retailerUrl?: string;
-  fetchedAt?: string;
   barcodes?: string[];
   size?: string | null;
   unitPrice?: UnitPrice | null;
@@ -116,7 +145,37 @@ export interface QuotaHeaders {
   creditsRefunded: boolean;
 }
 
+
+/** Include only confirmed shelf prices in comparisons. */
+export function shelfComparison(match: CompareMatch, response: Pick<CompareResponse, "locations" | "errors">) {
+  const offers = match.offers.map((o) => {
+    const location = response.locations?.[o.store];
+    const stockState = o.stockState === "in_stock" && o.inStock && o.cacheStatus !== "stale" &&
+      o.sourceKind !== "promotion" && o.sourceKind !== "observation" &&
+      (o.locationStatus ? o.locationStatus === "exact" : location?.exact !== false)
+      ? "in_stock" : o.stockState === "out_of_stock" ? "out_of_stock" : "unknown";
+    return { ...o, stockState, inStock: stockState === "in_stock" } as GroceryProduct;
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const priced = offers.filter((o) => typeof o.price === "number" && o.price > 0 &&
+    o.stockState !== "out_of_stock" && !o.offerTerms?.requiresMembership &&
+    !(o.offerTerms?.minimumQuantity && o.offerTerms.minimumQuantity > 1) &&
+    o.offerTerms?.bundlePrice == null && !o.offerTerms?.conditions?.length &&
+    (!o.offerTerms?.validFrom || o.offerTerms.validFrom.slice(0, 10) <= today) &&
+    (!o.offerTerms?.validTo || o.offerTerms.validTo.slice(0, 10) >= today));
+  const confirmed = priced.filter((o) => o.stockState === "in_stock");
+  function lowest(list: GroceryProduct[]) {
+    const min = Math.min(...list.map((o) => o.price!));
+    return list.filter((o) => o.price === min).map((o) => o.store);
+  }
+  const prices = confirmed.map((o) => Math.round(o.price! * 100));
+  const saving = prices.length > 1 && !Object.keys(response.errors).length
+    ? (Math.max(...prices) - Math.min(...prices)) / 100 : null;
+  return { ...match, offers, saving, cheapestStores: lowest(confirmed), lowestPriceStores: lowest(priced) };
+}
+
 export interface ScanHistoryEntry {
+  source?: string;
   barcode: string;
   format: BarcodeFormat;
   name: string;

@@ -1,117 +1,49 @@
 import { extractQuotaHeaders, validateBarcode } from "./barcode";
 import { buildDemoBarcodeResponse, buildDemoNameFallbackResponse } from "./demo";
-import type { AreaSlug, BarcodeResponse, CompareResponse, QuotaHeaders } from "./types";
+import { shelfComparison, type AreaSlug, type BarcodeResponse, type CompareResponse, type QuotaHeaders } from "./types";
 
-const DIRECT_API_BASE = "https://azlabs.ai/api/v1/grocery";
+export type ApiConnectionMode = "proxy" | "demo";
 
-export type ApiConnectionMode = "proxy" | "direct-dev" | "demo";
-
-export function getConnectionMode(): {
-  mode: ApiConnectionMode;
-  proxyBaseUrl: string | null;
-  directApiKey: string | null;
-} {
-  const proxyBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") || null;
-  if (proxyBaseUrl) {
-    return { mode: "proxy", proxyBaseUrl, directApiKey: null };
-  }
-  const directApiKey = process.env.EXPO_PUBLIC_GROCERY_API_KEY?.trim() || null;
-  if (directApiKey) {
-    return { mode: "direct-dev", proxyBaseUrl: null, directApiKey };
-  }
-  return { mode: "demo", proxyBaseUrl: null, directApiKey: null };
+export function getConnectionMode() {
+  const proxyBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  return proxyBaseUrl ? { mode: "proxy" as const, proxyBaseUrl } : { mode: "demo" as const };
 }
 
-export async function lookupBarcodePrice(
-  rawCode: string,
-  area: AreaSlug,
-): Promise<{ mode: ApiConnectionMode; data: BarcodeResponse; quota: QuotaHeaders }> {
+async function lookup<T extends CompareResponse>(url: string, password: string) {
+  if (!url.startsWith("https://")) throw new Error("Configure an HTTPS proxy.");
+  if (!password) throw new Error("Enter the starter password.");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, {
+      headers: { "X-Starter-Password": password, Accept: "application/json" },
+      signal: controller.signal, redirect: "error",
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body?.error?.message ?? "Grocery lookup unavailable.");
+    if (!Array.isArray(body?.matches) || !body.errors) throw new Error("Invalid grocery response.");
+    const data = body as T;
+    data.matches = data.matches.map((match) => shelfComparison(match, data));
+    return { mode: "proxy" as const, data, quota: extractQuotaHeaders(response.headers) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function lookupBarcodePrice(rawCode: string, area: AreaSlug, password = ""):
+  Promise<{ mode: ApiConnectionMode; data: BarcodeResponse; quota: QuotaHeaders }> {
   const validated = validateBarcode(rawCode);
-  if (!validated.ok) {
-    throw new Error(validated.reason);
-  }
-
+  if (!validated.ok) throw new Error(validated.reason);
   const conn = getConnectionMode();
-  if (conn.mode === "demo") {
-    const demo = buildDemoBarcodeResponse(validated.code, validated.format, area);
-    return { mode: "demo", data: demo.data, quota: demo.quota };
-  }
-
-  const url =
-    conn.mode === "proxy" && conn.proxyBaseUrl
-      ? `${conn.proxyBaseUrl}/api/barcode?ean=${encodeURIComponent(validated.code)}&area=${encodeURIComponent(area)}`
-      : `${DIRECT_API_BASE}/barcode/${encodeURIComponent(validated.code)}?area=${encodeURIComponent(area)}`;
-
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (conn.mode === "direct-dev" && conn.directApiKey) {
-    headers.Authorization = `Bearer ${conn.directApiKey}`;
-  }
-
-  const response = await fetch(url, { method: "GET", headers });
-  const quota = extractQuotaHeaders(response.headers);
-  const body = (await response.json().catch(() => null)) as
-    | BarcodeResponse
-    | { error?: { message?: string } }
-    | null;
-
-  if (!response.ok) {
-    const msg =
-      body && "error" in body && body.error?.message
-        ? body.error.message
-        : `Barcode lookup failed with HTTP ${response.status}.`;
-    throw new Error(msg);
-  }
-
-  return {
-    mode: conn.mode,
-    data: body as BarcodeResponse,
-    quota,
-  };
+  if (conn.mode === "demo") return { mode: conn.mode, ...buildDemoBarcodeResponse(validated.code, validated.format, area) };
+  return lookup<BarcodeResponse>(conn.proxyBaseUrl + "/api/barcode?ean=" + validated.code + "&area=" + area, password);
 }
 
-export async function searchByNameFallback(
-  query: string,
-  area: AreaSlug,
-): Promise<{ mode: ApiConnectionMode; data: CompareResponse; quota: QuotaHeaders }> {
+export async function searchByNameFallback(query: string, area: AreaSlug, password = ""):
+  Promise<{ mode: ApiConnectionMode; data: CompareResponse; quota: QuotaHeaders }> {
   const trimmed = query.trim();
-  if (!trimmed) {
-    throw new Error("Enter a product name to search.");
-  }
-
+  if (!trimmed || trimmed.length > 80) throw new Error("Enter a product name of 1–80 characters.");
   const conn = getConnectionMode();
-  if (conn.mode === "demo") {
-    const demo = buildDemoNameFallbackResponse(trimmed, area);
-    return { mode: "demo", data: demo.data, quota: demo.quota };
-  }
-
-  const url =
-    conn.mode === "proxy" && conn.proxyBaseUrl
-      ? `${conn.proxyBaseUrl}/api/compare?q=${encodeURIComponent(trimmed)}&area=${encodeURIComponent(area)}&limit=5`
-      : `${DIRECT_API_BASE}/compare?q=${encodeURIComponent(trimmed)}&area=${encodeURIComponent(area)}&limit=5`;
-
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (conn.mode === "direct-dev" && conn.directApiKey) {
-    headers.Authorization = `Bearer ${conn.directApiKey}`;
-  }
-
-  const response = await fetch(url, { method: "GET", headers });
-  const quota = extractQuotaHeaders(response.headers);
-  const body = (await response.json().catch(() => null)) as
-    | CompareResponse
-    | { error?: { message?: string } }
-    | null;
-
-  if (!response.ok) {
-    const msg =
-      body && "error" in body && body.error?.message
-        ? body.error.message
-        : `Name search failed with HTTP ${response.status}.`;
-    throw new Error(msg);
-  }
-
-  return {
-    mode: conn.mode,
-    data: body as CompareResponse,
-    quota,
-  };
+  if (conn.mode === "demo") return { mode: conn.mode, ...buildDemoNameFallbackResponse(trimmed, area) };
+  return lookup<CompareResponse>(conn.proxyBaseUrl + "/api/compare?q=" + encodeURIComponent(trimmed) + "&area=" + area, password);
 }
