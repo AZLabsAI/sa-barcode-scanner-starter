@@ -7,6 +7,7 @@ import {
 } from "expo-camera";
 import {
   ActivityIndicator,
+  Image,
   Linking,
   Pressable,
   SafeAreaView,
@@ -211,7 +212,14 @@ export default function App() {
 
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>AZ LABS GROCERY BARCODE API</Text>
+          <View style={styles.brandRow}>
+            <Image
+              source={require("./assets/azlabs-logo.png")}
+              style={styles.brandLogo}
+              accessibilityLabel="AZ Labs"
+            />
+            <Text style={styles.eyebrow}>AZ LABS GROCERY BARCODE API</Text>
+          </View>
           <Text style={styles.title}>SA Barcode Scanner</Text>
           <Text style={styles.subtitle}>
             Scan EAN-13, EAN-8, or UPC-A codes to compare listings across Pick n Pay, Checkers,
@@ -612,6 +620,8 @@ const styles = StyleSheet.create({
   demoTitle: { fontSize: 13, fontWeight: "700", color: "#92400E" },
   demoBody: { fontSize: 12, color: "#78350F", marginTop: 2 },
   header: { gap: 4 },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandLogo: { width: 32, height: 32, borderRadius: 16 },
   eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1, color: "#059669" },
   title: { fontSize: 28, fontWeight: "800", color: "#0F172A" },
   subtitle: { fontSize: 13, color: "#475569", lineHeight: 19 },

@@ -1,3 +1,9 @@
+<p>
+  <a href="https://azlabs.ai/products/grocery-api">
+    <img src="https://azlabs.ai/brand/cobalt/full-round-312.png" alt="AZ Labs" width="72" height="72" />
+  </a>
+</p>
+
 # SA Grocery Barcode Scanner Starter (Expo + Vercel Proxy)
 
 A cloneable **Expo (React Native + TypeScript)** barcode scanner paired with a lightweight **Vercel Serverless API proxy** (`proxy/`) wired to the **[AZ Labs Grocery Data API](https://azlabs.ai/products/grocery-api)** — showcasing the **`GET /api/v1/grocery/barcode/{ean}`** endpoint and **`GET /api/v1/grocery/compare`** name-search fallback.
