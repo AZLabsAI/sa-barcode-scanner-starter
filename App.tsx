@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
   demoBody: { fontSize: 12, color: "#78350F", marginTop: 2 },
   header: { gap: 4 },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandLogo: { width: 32, height: 32, borderRadius: 16 },
+  brandLogo: { width: 48, height: 48, borderRadius: 24 },
   eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1, color: "#059669" },
   title: { fontSize: 28, fontWeight: "800", color: "#0F172A" },
   subtitle: { fontSize: 13, color: "#475569", lineHeight: 19 },

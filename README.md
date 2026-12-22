@@ -1,6 +1,6 @@
 <p>
   <a href="https://azlabs.ai/products/grocery-api">
-    <img src="https://azlabs.ai/brand/cobalt/full-round-312.png" alt="AZ Labs" width="72" height="72" />
+    <img src="https://azlabs.ai/brand/cobalt/symbol-round-512.png" alt="AZ Labs" width="96" height="96" />
   </a>
 </p>
 
